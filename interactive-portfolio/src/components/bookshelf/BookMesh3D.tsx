@@ -182,6 +182,43 @@ function createMotionSpineTexture(label: string, textColor: string): THREE.Canva
 }
 
 
+function createEditorialPaperTexture(baseHex: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 미세한 종이/북클로스 그레인 입자
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    const light = Math.random() > 0.5;
+    ctx.fillStyle = light ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.04)";
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+
+  // 좌·우 가장자리 미세 음영으로 책등 두께감 강조
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+  grad.addColorStop(0, "rgba(0,0,0,0.09)");
+  grad.addColorStop(0.14, "rgba(255,255,255,0.04)");
+  grad.addColorStop(0.5, "rgba(255,255,255,0.02)");
+  grad.addColorStop(0.86, "rgba(0,0,0,0.04)");
+  grad.addColorStop(1, "rgba(0,0,0,0.11)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function RoundedMotionSpineMesh({
   thickness,
   height,
@@ -196,42 +233,62 @@ function RoundedMotionSpineMesh({
   zPosition: number;
 }) {
   const geo = useMemo(() => {
-    const halfW = Math.max(0.08, thickness * 0.5);
-    const r = Math.max(halfW + 0.02, (halfW * halfW + Math.max(0.03, bulge) ** 2) / (2 * Math.max(0.03, bulge)));
-    const thetaHalf = Math.asin(Math.min(0.95, halfW / r));
-    const segments = 32;
+    const halfW = thickness * 0.5;
+    const edgeR = Math.min(halfW * 0.18, 0.022);
+    const subtleArc = Math.max(0.028, Math.min(0.055, bulge * 0.65));
+    const innerHalfW = Math.max(0.04, halfW - edgeR);
+    const r = (innerHalfW * innerHalfW + subtleArc * subtleArc) / (2 * subtleArc);
+    const thetaHalf = Math.asin(Math.min(0.95, innerHalfW / r));
+    const segments = 48;
+
     const shape = new THREE.Shape();
     shape.moveTo(-halfW, 0);
+    shape.quadraticCurveTo(-halfW, edgeR * 0.8, -innerHalfW, edgeR * 0.9);
+
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const angle = Math.PI / 2 + thetaHalf - t * (thetaHalf * 2);
       const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r - (r - Math.max(0.03, bulge));
-      shape.lineTo(x, Math.max(0.002, y));
+      const y = Math.sin(angle) * r - (r - subtleArc);
+      shape.lineTo(x, Math.max(edgeR * 0.85, y));
     }
-    shape.lineTo(halfW, 0);
+
+    shape.quadraticCurveTo(halfW, edgeR * 0.8, halfW, 0);
     shape.closePath();
 
+    const bevel = Math.min(0.008, edgeR * 0.35);
     const extrude = new THREE.ExtrudeGeometry(shape, {
-      depth: Math.max(0.2, height - 0.01),
-      bevelEnabled: false,
-      curveSegments: 24,
+      depth: Math.max(0.2, height - bevel * 2),
+      bevelEnabled: true,
+      bevelSegments: 4,
+      steps: 1,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      curveSegments: 32,
     });
     extrude.rotateX(-Math.PI / 2);
-    extrude.translate(0, -height / 2 + 0.005, 0);
+    extrude.translate(0, -height / 2 + bevel, 0);
     extrude.computeVertexNormals();
     return extrude;
   }, [thickness, height, bulge]);
 
+  const paperTex = useMemo(() => createEditorialPaperTexture(color), [color]);
+
   useEffect(() => {
     return () => {
       geo.dispose();
+      paperTex?.dispose();
     };
-  }, [geo]);
+  }, [geo, paperTex]);
 
   return (
     <mesh geometry={geo} position={[0, 0, zPosition]} castShadow receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.52} metalness={0.05} />
+      <meshStandardMaterial
+        color="#ffffff"
+        map={paperTex}
+        roughness={0.78}
+        metalness={0.02}
+      />
     </mesh>
   );
 }
@@ -247,7 +304,7 @@ function MotionSpineLabelMesh({ label, color, maxWidth }: { label: string; color
   const planeHeight = Math.max(1.25, maxWidth * 1.05);
   const planeWidth = planeHeight * 0.25;
   return (
-    <mesh position={[0, 0, 0.045]}>
+    <mesh position={[0, 0, 0.032]}>
       <planeGeometry args={[planeWidth, planeHeight]} />
       <meshBasicMaterial map={texture} transparent alphaTest={0.05} depthWrite={false} />
     </mesh>
@@ -296,16 +353,29 @@ function createCoverTexture(bookId: string, baseColor: string, accentColor: stri
       });
       return tex;
     } else if (bookId === 'book-brand') {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(54, 64, w - 108, h - 128);
+      // 책등과 동일한 톤다운된 코럴/테라코타 컬러 및 종이/패브릭 그레인 적용
+      ctx.fillStyle = '#c94a38';
+      ctx.fillRect(0, 0, w, h);
 
-      ctx.save();
+      for (let i = 0; i < 14000; i++) {
+        const gx = Math.random() * w;
+        const gy = Math.random() * h;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,244,235,0.032)' : 'rgba(35,12,10,0.042)';
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+
+      const spineShade = ctx.createLinearGradient(0, 0, 56, 0);
+      spineShade.addColorStop(0, 'rgba(28, 10, 8, 0.24)');
+      spineShade.addColorStop(1, 'rgba(28, 10, 8, 0)');
+      ctx.fillStyle = spineShade;
+      ctx.fillRect(0, 0, 56, h);
+
+            ctx.save();
       ctx.beginPath();
       ctx.rect(54, h * 0.44, w - 108, h * 0.38);
       ctx.clip();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.fillStyle = 'rgba(154, 48, 35, 0.34)';
       for (let x = -200; x < w + 300; x += 54) {
         ctx.beginPath();
         ctx.moveTo(x, h * 0.44);
@@ -317,10 +387,10 @@ function createCoverTexture(bookId: string, baseColor: string, accentColor: stri
       }
       ctx.restore();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillStyle = 'rgba(247, 239, 229, 0.65)';
       ctx.fillRect(84, h * 0.44, w - 168, 2);
 
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#f7efe5';
       ctx.font = '700 18px sans-serif';
       ctx.fillText('CAMPAIGN SERIES · 02', 84, 108);
       ctx.fillText('BRAND / KEY VISUAL', w - 285, 108);
@@ -768,12 +838,28 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
   const restingTiltZ = book.tiltAngle || 0;
 
   const spineBulge = Math.min(0.085, bookThickness * 0.14);
-  const spineGeometry = useMemo(
-    () => createConvexSpineGeometry(bookThickness, bookHeight, spineBulge),
-    [bookThickness, bookHeight, spineBulge]
-  );
+  const spineGeometry = useMemo(() => createConvexSpineGeometry(bookThickness, bookHeight, spineBulge), [bookThickness, bookHeight, spineBulge]);
 
   const pagesTexture = useMemo(() => createPagesTexture(), []);
+  const effectiveBookColor = book.id && book.id.includes("brand") ? "#c94a38" : book.color;
+  const spineEditorialTex = useMemo(() => {
+    if (typeof document === "undefined") return null;
+    const tex = createEditorialPaperTexture(effectiveBookColor);
+    if (tex && tex.image && book.id && book.id.includes("brand")) {
+      const ctx = tex.image.getContext("2d");
+      if (ctx) {
+        tex.needsUpdate = true;
+      }
+    }
+    return tex;
+  }, [effectiveBookColor, book.id]);
+  // BRAND_REFERENCE_SPINE_APPLIED
+
+  useEffect(() => {
+    return () => {
+      spineEditorialTex?.dispose();
+    };
+  }, [spineEditorialTex]);
   const shadowTexture = useMemo(() => createContactShadowTexture(), []);
   const coverTexture = useMemo(
     () => createCoverTexture(book.id, book.color, book.accentColor),
@@ -913,7 +999,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         >
           <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
           <meshStandardMaterial
-            color={book.color}
+            color={effectiveBookColor}
             roughness={0.56}
             metalness={0.04}
           />
@@ -926,7 +1012,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         >
           <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
           <meshStandardMaterial
-            color={book.color}
+            color={effectiveBookColor}
             roughness={0.56}
             metalness={0.04}
           />
@@ -936,8 +1022,8 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
           <RoundedMotionSpineMesh
             thickness={bookThickness}
             height={bookHeight}
-            color={book.color}
-            bulge={Math.max(0.06, spineBulge * 1.4)}
+            color={effectiveBookColor}
+            bulge={Math.max(0.085, spineBulge * 1.85)}
             zPosition={spineBaseZ}
           />
         ) : (
@@ -948,9 +1034,10 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
             receiveShadow
           >
             <meshStandardMaterial
-              color={book.color}
-              roughness={0.52}
-              metalness={0.05}
+              color={spineEditorialTex ? "#ffffff" : effectiveBookColor}
+              map={spineEditorialTex || undefined}
+              roughness={0.78}
+              metalness={0.02}
             />
           </mesh>
         )}
