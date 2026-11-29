@@ -24,7 +24,6 @@ export default function BrandCampaignModal({
   items,
 }: BrandCampaignModalProps) {
   const [index, setIndex] = useState(0);
-  const [forceClosed, setForceClosed] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -34,9 +33,7 @@ export default function BrandCampaignModal({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const animTimerRef = useRef<number | null>(null);
 
-  const requestedOpen = open !== undefined ? open : isOpen !== undefined ? isOpen : true;
-  React.useEffect(() => { if (requestedOpen) setForceClosed(false); }, [requestedOpen]);
-  const visible = requestedOpen && !forceClosed;
+  const visible = open !== undefined ? open : isOpen !== undefined ? isOpen : true;
 
   const list: BrandCampaignItem[] = React.useMemo(() => {
     const base = BRAND_CAMPAIGN_ITEMS;
@@ -92,7 +89,6 @@ export default function BrandCampaignModal({
   }, [maxIndex, navigateTo, safeIndex]);
 
   const handleClose = useCallback(() => {
-    setForceClosed(true);
     if (animTimerRef.current) {
       window.clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
@@ -256,6 +252,7 @@ export default function BrandCampaignModal({
         className={`relative w-full max-w-6xl h-[88vh] max-h-[820px] rounded-2xl overflow-hidden bg-[#121214] text-white shadow-2xl border border-white/10 flex flex-col justify-between`}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* 배경 대형 타이포그래피 (Brand& / Campaign 2줄 좌측 정렬) & 우측 하단 서브 문구 */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden flex flex-col justify-between px-5 pt-3 pb-4 sm:px-9 sm:pt-4 sm:pb-6"
@@ -268,31 +265,27 @@ export default function BrandCampaignModal({
             }}
           />
 
-          <div className="relative flex items-start justify-between gap-4">
-            <div
-              className={`${modernDisplayFont.className} font-extrabold leading-[0.84] tracking-[-0.045em] text-[clamp(3.6rem,10.5vw,8rem)]`}
+          <div className="relative flex flex-col items-start text-left pr-11 sm:pr-14">
+            <span
+              className={`${modernDisplayFont.className} font-extrabold leading-[0.88] tracking-[-0.045em] text-[clamp(2.5rem,7.2vw,5.4rem)] text-white/95`}
             >
-              <div className="text-white/95">Brand&amp;</div>
-            </div>
+              Brand&amp;
+            </span>
+            <span
+              className={`${modernDisplayFont.className} font-extrabold leading-[0.88] tracking-[-0.045em] text-[clamp(2.5rem,7.2vw,5.4rem)] text-white/95`}
+            >
+              Campaign
+            </span>
           </div>
 
-          <div className="relative flex flex-col gap-2">
-            <div className="flex justify-end pr-1 sm:pr-2">
-              <div
-                className={`${modernDisplayFont.className} font-extrabold leading-[0.86] tracking-[-0.045em] text-[clamp(3.4rem,9.8vw,7.4rem)] text-white/95 text-right`}
-              >
-                Campaign
-              </div>
-            </div>
-
-            <div className="flex items-end justify-between font-semibold uppercase tracking-[0.18em] text-[11px] sm:text-xs text-white/40">
-              <span>
-                BRAND STORY · <span className="text-[#ef233c]">CAMPAIGN VISUALS</span>
-              </span>
-            </div>
+          <div className="relative flex items-end justify-end text-right font-semibold uppercase tracking-[0.18em] text-[11px] sm:text-xs text-white/40">
+            <span>
+              <span className="text-[#ef233c]">CAMPAIGN VISUALS</span> · BRAND STORY
+            </span>
           </div>
         </div>
 
+        {/* 우측 상단 닫기 버튼 */}
         <div className="relative z-40 flex items-center justify-end px-4 pt-3.5 sm:px-6 sm:pt-4">
           <button
             type="button"
@@ -304,7 +297,8 @@ export default function BrandCampaignModal({
           </button>
         </div>
 
-        <div className="relative z-20 flex-1 flex items-center justify-center px-4 -mt-5 sm:-mt-7">
+        {/* 중앙 무대 */}
+        <div className="relative z-20 flex-1 flex items-center justify-center px-4 -mt-2 sm:-mt-3">
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}

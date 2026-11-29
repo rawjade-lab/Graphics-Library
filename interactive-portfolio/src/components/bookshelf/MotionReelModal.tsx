@@ -93,7 +93,34 @@ function GroupEntryBlock({
   entry: MediaEntry;
   posterGradient: string;
 }) {
+
+  const __localSwipeRef = React.useRef<{ x: number; y: number } | null>(null);
+  const __handleLocalTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    __localSwipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+  const __handleLocalTouchEnd = (e: React.TouchEvent, onPrev?: () => void, onNext?: () => void) => {
+    if (!__localSwipeRef.current) return;
+    const touch = e.changedTouches[0];
+    const start = __localSwipeRef.current;
+    __localSwipeRef.current = null;
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // 세로 스크롤(|dy| >= |dx|)이나 짧은 터치(|dx| < 55)는 무시
+    if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) < 55) return;
+    if (dx < 0 && typeof onNext === "function") {
+      onNext();
+    } else if (dx > 0 && typeof onPrev === "function") {
+      onPrev();
+    }
+  };
+
   const [videoError, setVideoError] = useState(false);
+  const [showControls, setShowControls] = useState(false);
   const [isVideoLoading, setIsVideoLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(true);
@@ -103,7 +130,7 @@ function GroupEntryBlock({
   }, [entry?.videoUrl, entry?.detailImageUrl]);
 
   return (
-    <div data-swipe-bound="true" onTouchStart={__handleTouchStart} onTouchEnd={(e) => __handleTouchEnd(e, typeof null === "function" ? null : undefined, typeof null === "function" ? null : undefined)} className="w-full bg-black">
+    <div data-swipe-bound="true" onTouchStart={__handleLocalTouchStart} onTouchEnd={(e) => __handleLocalTouchEnd(e, typeof handlePrev === "function" ? handlePrev : undefined, typeof handleNext === "function" ? handleNext : undefined)} className="w-full bg-black">
       <div className="relative aspect-video w-full overflow-hidden rounded-none bg-black">
         {!videoError ? (
           <div className="relative h-full w-full bg-black">
@@ -114,12 +141,23 @@ function GroupEntryBlock({
                 )}
                 <video
                   src={entry.videoUrl}
-                  controls
+                  controls={showControls}
                   autoPlay
                   loop
                   muted
                   playsInline
                   preload="metadata"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const vid = e.currentTarget;
+                    setShowControls((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        vid.play().catch(() => {});
+                      }
+                      return next;
+                    });
+                  }}
                   onLoadStart={() => setIsVideoLoading(true)}
                   onWaiting={() => setIsVideoLoading(true)}
                   onLoadedData={() => setIsVideoLoading(false)}
@@ -129,7 +167,7 @@ function GroupEntryBlock({
                     setIsVideoLoading(false);
                     setVideoError(true);
                   }}
-                  className="block h-full w-full rounded-none object-contain bg-black"
+                  className="block h-full w-full rounded-none object-contain bg-black cursor-pointer"
                 />
               </div>
         ) : (
@@ -180,7 +218,33 @@ function GroupEntryBlock({
   );
 }
 
-export default function MotionReelModal({ onClose }: MotionReelModalProps) {
+export default function MotionReelModal({
+onClose }: MotionReelModalProps) {
+
+  const __localSwipeRef = React.useRef<{ x: number; y: number } | null>(null);
+  const __handleLocalTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    __localSwipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+  const __handleLocalTouchEnd = (e: React.TouchEvent, onPrev?: () => void, onNext?: () => void) => {
+    if (!__localSwipeRef.current) return;
+    const touch = e.changedTouches[0];
+    const start = __localSwipeRef.current;
+    __localSwipeRef.current = null;
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // 세로 스크롤(|dy| >= |dx|)이나 짧은 터치(|dx| < 55)는 무시
+    if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) < 55) return;
+    if (dx < 0 && typeof onNext === "function") {
+      onNext();
+    } else if (dx > 0 && typeof onPrev === "function") {
+      onPrev();
+    }
+  };
 
 const __swipeRef = { current: { x: 0, y: 0 } };
 function __handleTouchStart(e) {
@@ -313,9 +377,9 @@ function __handleTouchEnd(e, onLeft, onRight) {
         )}
 
         <div
-          onTouchStart={handleTouchStart}
+          onTouchStart={__handleLocalTouchStart}
           onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onTouchEnd={(e) => __handleLocalTouchEnd(e, typeof handlePrev === "function" ? handlePrev : undefined, typeof handleNext === "function" ? handleNext : undefined)}
           className="hide-scrollbar relative flex-1 overflow-y-auto"
         >
           <div key={currentGroup.id} className="w-full rounded-none bg-black">

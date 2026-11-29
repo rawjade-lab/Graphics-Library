@@ -8,38 +8,38 @@ export interface BrandCampaignItem {
 export const BRAND_CAMPAIGN_ITEMS: BrandCampaignItem[] = [
   {
     "id": "01",
-    "src": "/brands/01_blackfiday.jpg",
-    "title": "01 · BLACKFIDAY",
+    "src": "/brands/01_.png",
+    "title": "01 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   },
   {
     "id": "02",
-    "src": "/brands/02_earthdrop.jpg",
-    "title": "02 · EARTHDROP",
+    "src": "/brands/02_.png",
+    "title": "02 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   },
   {
     "id": "03",
-    "src": "/brands/03_timesale.jpg",
-    "title": "03 · TIMESALE",
+    "src": "/brands/03_.png",
+    "title": "03 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   },
   {
     "id": "04",
-    "src": "/brands/04_promotion.jpg",
-    "title": "04 · PROMOTION",
+    "src": "/brands/04_.png",
+    "title": "04 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   },
   {
     "id": "05",
-    "src": "/brands/05_promotion.jpg",
-    "title": "05 · PROMOTION",
+    "src": "/brands/05_.png",
+    "title": "05 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   },
   {
     "id": "06",
-    "src": "/brands/06_promotion.jpg",
-    "title": "06 · PROMOTION",
+    "src": "/brands/06_.png",
+    "title": "06 · BRAND CAMPAIGN",
     "caption": "Swipe or click to browse campaign visuals"
   }
 ];
