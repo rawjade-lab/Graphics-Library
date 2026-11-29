@@ -117,6 +117,12 @@ function addPaperGrain(ctx: CanvasRenderingContext2D, w: number, h: number, alph
 }
 
 function createCoverTexture(bookId: string, baseColor: string, accentColor: string): THREE.CanvasTexture {
+
+  if (typeof id === "string" && id.toLowerCase().includes("motion")) {
+    const motionTex = createMotionEditorialCoverTexture();
+    if (motionTex) return motionTex;
+  }
+
   const canvas = document.createElement('canvas');
   const w = 720;
   const h = 1024;
@@ -138,43 +144,54 @@ function createCoverTexture(bookId: string, baseColor: string, accentColor: stri
     ctx.save();
 
     if (bookId === 'book-motion') {
-      ctx.strokeStyle = 'rgba(17, 17, 17, 0.14)';
-      ctx.lineWidth = 2;
-      for (let r = 80; r <= 340; r += 36) {
-        ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.44, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#2563EB';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(72, h * 0.72);
-      ctx.bezierCurveTo(w * 0.35, h * 0.18, w * 0.65, h * 0.75, w - 72, h * 0.24);
-      ctx.stroke();
-
-      const points = [
-        [72, h * 0.72],
-        [w * 0.5, h * 0.46],
-        [w - 72, h * 0.24],
-      ];
-      points.forEach(([px, py]) => {
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = '#111111';
-        ctx.fillRect(-8, -8, 16, 16);
-        ctx.restore();
-      });
-
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(56, 56, w - 112, 3);
-      ctx.fillRect(56, h - 76, w - 112, 2);
-
-      ctx.font = '600 18px sans-serif';
-      ctx.fillStyle = '#111111';
-      ctx.fillText('VOL. 01 — MOTION GRAPHIC · 2D&3D · TITLE SEQUENCE', 56, 92);
-      ctx.fillText('24 FPS', w - 125, 92);
+      drawMotionEditorialCover(ctx, w, h);
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      if (typeof document !== "undefined" && document.fonts) {
+          const fontPx = Math.round(canvas.width * 0.092);
+          Promise.all([
+            document.fonts.ready,
+            document.fonts.load(`400 ${fontPx}px "Unbounded"`).catch(() => []),
+            document.fonts.load(`300 ${fontPx}px "Unbounded"`).catch(() => []),
+          ]).then(async () => {
+            try {
+              const cssUrl = "https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&display=swap";
+              const cssText = await fetch(cssUrl).then((r) => r.text());
+              const faceBlocks = [...cssText.matchAll(/@font-faces*{([^}]+)}/g)];
+              for (const match of faceBlocks) {
+                const block = match[1];
+                const urlMatch = block.match(/url(([^)]+))/);
+                const weightMatch = block.match(/font-weight:s*([^;]+)/);
+                if (urlMatch) {
+                  const cleanUrl = urlMatch[1].trim().replace(/^["']|["']$/g, "");
+                  const weight = weightMatch ? weightMatch[1].trim() : "400";
+                  const fontFace = new FontFace("Unbounded", `url(${cleanUrl})`, { weight });
+                  const loadedFace = await fontFace.load();
+                  document.fonts.add(loadedFace);
+                }
+              }
+              await document.fonts.ready;
+              const rCtx = canvas.getContext("2d");
+              if (rCtx) {
+                rCtx.save();
+                drawMotionEditorialCover(rCtx, canvas.width, canvas.height);
+                rCtx.restore();
+                tex.needsUpdate = true;
+              }
+            } catch (e) {
+              const rCtx = canvas.getContext("2d");
+              if (rCtx) {
+                rCtx.save();
+                drawMotionEditorialCover(rCtx, canvas.width, canvas.height);
+                rCtx.restore();
+                tex.needsUpdate = true;
+              }
+            }
+          });
+        }
+      return tex;
     } else if (bookId === 'book-brand') {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
       ctx.lineWidth = 2;
@@ -327,13 +344,26 @@ const resolveBookFont = (book: any): string | undefined => {
 };
 
 
+
+
+
+
+
+
+
+
+
+
 function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, height: number) {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
 
-  const displayFont = `300 ${Math.round(width * 0.132)}px "Space Grotesk", "Plus Jakarta Sans", sans-serif`;
-  const smallMetaFont = `400 ${Math.round(width * 0.031)}px "Plus Jakarta Sans", "Space Grotesk", sans-serif`;
-  const subTitleFont = `300 ${Math.round(width * 0.036)}px "Plus Jakarta Sans", "Space Grotesk", sans-serif`;
+  const titleFontSize = Math.round(width * 0.092);
+  const lineStep = Math.round(titleFontSize * 1.02);
+  const displayFont = `400 ${titleFontSize}px "Unbounded", sans-serif`;
+  const subTitleFont = `300 ${Math.round(width * 0.034)}px "Plus Jakarta Sans", "Space Grotesk", "Noto Sans KR", sans-serif`;
+  const smallMetaFont = `300 ${Math.round(width * 0.0235)}px "Plus Jakarta Sans", "Space Grotesk", sans-serif`;
+  const koreanBottomFont = `400 ${Math.round(width * 0.031)}px "Noto Sans KR", "Plus Jakarta Sans", sans-serif`;
 
   // 라이트 그레이-화이트 포스터 베이스
   const bgGrad = ctx.createLinearGradient(0, 0, width * 0.85, height);
@@ -353,7 +383,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
     }
   }
 
-  // 네온 옐로우 대각선 글로우 & 스트로크 (상단~중단 우측)
+  // 네온 옐로우 대각선 글로우 & 스트로크
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(width * 0.12, height * 0.56);
@@ -369,7 +399,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.fill();
   ctx.restore();
 
-  // 연보라/라벤더 대형 곡선 밴드 (중하단)
+  // 연보라/라벤더 대형 곡선 밴드
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(-width * 0.08, height * 0.78);
@@ -381,7 +411,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.fill();
   ctx.restore();
 
-  // 진한 퍼플 곡선 오브젝트 + 하프톤 도트 느낌
+  // 진한 퍼플 곡선 오브젝트 + 미세 도트 패턴
   ctx.save();
   ctx.translate(width * 0.63, height * 0.64);
   ctx.rotate(-0.34);
@@ -394,7 +424,6 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.ellipse(0, 0, width * 0.38, height * 0.072, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 퍼플 타원 위 미세 도트 패턴
   ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
   for (let dx = -width * 0.34; dx < width * 0.34; dx += 5) {
     for (let dy = -height * 0.06; dy < height * 0.06; dy += 5) {
@@ -405,7 +434,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   }
   ctx.restore();
 
-  // 하단 네온 옐로우 곡선 타원
+  // 하단 네온 옐로우 곡선 타원 (텍스트 없이 깔끔하게 유지)
   ctx.save();
   ctx.translate(width * 0.64, height * 0.78);
   ctx.rotate(-0.24);
@@ -415,7 +444,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.fill();
   ctx.restore();
 
-  // 우측 하단 보라색 삼각/곡선 조각
+  // 우측 하단 보라색 조각 & 연보라 면
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(width * 0.84, height * 0.85);
@@ -426,7 +455,6 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.fill();
   ctx.restore();
 
-  // 우측 하단 연보라 면
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(width * 0.52, height);
@@ -449,14 +477,13 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.ellipse(width * 0.58, height * 0.76, width * 0.38, height * 0.085, -0.14, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 좌측 중단 퍼플 연결선 & 사각 마커
   ctx.beginPath();
   ctx.moveTo(width * 0.095, height * 0.52);
   ctx.lineTo(width * 1.0, height * 0.31);
   ctx.stroke();
   ctx.restore();
 
-  // 세로 가이드 라인 (우측 약 77% 지점)
+  // 세로 가이드 라인
   ctx.save();
   ctx.strokeStyle = "rgba(139, 92, 246, 0.35)";
   ctx.lineWidth = Math.max(1, width * 0.0018);
@@ -466,7 +493,7 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   ctx.stroke();
   ctx.restore();
 
-  // 스퀘어 마커들 (네온 옐로우 & 퍼플)
+  // 스퀘어 마커들
   const drawSq = (cx: number, cy: number, size: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
@@ -475,8 +502,8 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   const sMd = Math.max(4.5, width * 0.012);
   const sSm = Math.max(3, width * 0.008);
 
-  drawSq(width * 0.955, height * 0.036, sLg, "#eaff00");
-  drawSq(width * 0.072, height * 0.365, sMd, "#eaff00");
+  drawSq(width * 0.955, height * 0.034, sLg * 0.85, "#eaff00");
+  drawSq(width * 0.072, height * 0.385, sMd, "#eaff00");
   drawSq(width * 0.568, height * 0.272, sMd, "#eaff00");
   drawSq(width * 0.892, height * 0.392, sMd, "#7c3aed");
   drawSq(width * 0.095, height * 0.522, sLg, "#6d28d9");
@@ -486,55 +513,41 @@ function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, 
   drawSq(width * 0.778, height * 0.692, sMd, "#eaff00");
   drawSq(width * 0.068, height * 0.848, sMd, "#eaff00");
 
-  // 좌측 얇은 가로선 그룹
-  ctx.strokeStyle = "rgba(110, 114, 122, 0.55)";
-  ctx.lineWidth = Math.max(1, width * 0.0016);
-  for (let i = 0; i < 4; i++) {
-    const ly = height * (0.378 + i * 0.013);
-    ctx.beginPath();
-    ctx.moveTo(width * 0.064, ly);
-    ctx.lineTo(width * 0.205, ly);
-    ctx.stroke();
-  }
-
-  // 좌측 상단 메인 타이틀 (MOTION / GRAPHICS / DESIGN)
-  ctx.fillStyle = "#6e7278";
-  ctx.font = displayFont;
+  // 좌측 상단 메인 타이틀 (3줄 좌측 정렬: MOTION / GRAPHICS / DESIGN)
+  ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  const lineStep = height * 0.105;
-  ctx.fillText("MOTION", width * 0.06, height * 0.025);
-  ctx.fillText("GRAPHICS", width * 0.06, height * 0.025 + lineStep);
-  ctx.fillText("DESIGN", width * 0.06, height * 0.025 + lineStep * 2);
+  ctx.fillStyle = "#5f636a";
+  ctx.font = displayFont;
+  const topStartY = height * 0.025;
+  ctx.fillText("MOTION", width * 0.06, topStartY);
+  ctx.fillText("GRAPHICS", width * 0.06, topStartY + lineStep);
+  ctx.fillText("DESIGN", width * 0.06, topStartY + lineStep * 2);
 
-  // Form / Rhythm / Motion + 가로 구분선
+  // 3줄 타이틀 아래로 Form / Rhythm / Motion 배치
+  const subY = topStartY + lineStep * 3 + Math.round(height * 0.018);
   ctx.fillStyle = "#5c6066";
   ctx.font = subTitleFont;
-  ctx.fillText("Form / Rhythm / Motion", width * 0.062, height * 0.256);
+  ctx.fillText("Form / Rhythm / Motion", width * 0.062, subY);
 
-  ctx.strokeStyle = "rgba(110, 114, 122, 0.5)";
-  ctx.lineWidth = Math.max(1, width * 0.0016);
-  ctx.beginPath();
-  ctx.moveTo(width * 0.325, height * 0.27);
-  ctx.lineTo(width * 0.555, height * 0.27);
-  ctx.stroke();
-
-  // 우측 상단 Visual Language in Motion
-  ctx.fillStyle = "#5c6066";
+  // 우측 상단 Visual Language in Motion (더 얇은 폰트 & 작은 사이즈)
+  ctx.fillStyle = "#6a6e75";
   ctx.font = smallMetaFont;
-  ctx.fillText("Visual Language", width * 0.782, height * 0.028);
-  ctx.fillText("in Motion", width * 0.782, height * 0.056);
+  ctx.fillText("Visual Language", width * 0.784, height * 0.026);
+  ctx.fillText("in Motion", width * 0.784, height * 0.048);
 
-  // 좌측 하단 A Study of Motion & Visual Design
-  ctx.fillStyle = "#5c6066";
-  ctx.font = smallMetaFont;
-  ctx.fillText("A Study of", width * 0.06, height * 0.868);
-  ctx.fillText("Motion &", width * 0.06, height * 0.896);
-  ctx.fillText("Visual Design", width * 0.06, height * 0.924);
+  // 좌측 하단 한글 3줄 (쉼표 제거: 모션 그래픽 / 2D&3D / 타이틀 시퀀스)
+  const krStep = Math.round(height * 0.029);
+  const krStartY = height * 0.868;
+  ctx.fillStyle = "#4b4f56";
+  ctx.font = koreanBottomFont;
+  ctx.fillText("모션 그래픽", width * 0.06, krStartY);
+  ctx.fillText("2D&3D", width * 0.06, krStartY + krStep);
+  ctx.fillText("타이틀 시퀀스", width * 0.06, krStartY + krStep * 2);
 
   ctx.strokeStyle = "rgba(110, 114, 122, 0.45)";
   ctx.beginPath();
-  ctx.moveTo(width * 0.06, height * 0.962);
-  ctx.lineTo(width * 0.165, height * 0.962);
+  ctx.moveTo(width * 0.06, krStartY + krStep * 3 + Math.round(height * 0.006));
+  ctx.lineTo(width * 0.165, krStartY + krStep * 3 + Math.round(height * 0.006));
   ctx.stroke();
 
   ctx.restore();
@@ -546,21 +559,56 @@ function createMotionEditorialCoverTexture(): THREE.CanvasTexture | null {
   c.width = 720;
   c.height = 1024;
   const ctx = c.getContext("2d");
-  if (ctx) {
-    drawMotionEditorialCover(ctx, c.width, c.height);
-  }
+  if (!ctx) return null;
+
+  drawMotionEditorialCover(ctx, c.width, c.height);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
-  if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
+
+  if (document.fonts) {
+    const redrawWithUnbounded = async () => {
+      const titlePx = Math.round(c.width * 0.092);
+      try {
+        const cssUrl = "https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&display=swap";
+        const cssRes = await fetch(cssUrl);
+        if (!cssRes.ok) throw new Error("CSS fetch failed: " + cssRes.status);
+        const cssText = await cssRes.text();
+        const faceBlocks = [...cssText.matchAll(/@font-face\s*\{([^}]+)\}/g)];
+        let added = 0;
+        for (const match of faceBlocks) {
+          const block = match[1];
+          const urlMatch = block.match(/url\(([^)]+)\)/);
+          const weightMatch = block.match(/font-weight:\s*([^;]+)/);
+          if (urlMatch) {
+            const cleanUrl = urlMatch[1].trim().replace(/^["']|["']$/g, "");
+            const weight = weightMatch ? weightMatch[1].trim() : "400";
+            const fontFace = new FontFace("Unbounded", `url(${cleanUrl})`, { weight });
+            const loadedFace = await fontFace.load();
+            document.fonts.add(loadedFace);
+            added++;
+          }
+        }
+        await document.fonts.load(`400 ${titlePx}px "Unbounded"`);
+        await document.fonts.ready;
+        console.log("[Unbounded] loaded faces:", added, "status:", [...document.fonts].filter(f => f.family.includes("Unbounded")).map(f => f.status));
+      } catch (err) {
+        console.warn("[Unbounded] fallback draw due to:", err);
+      }
+
       const rCtx = c.getContext("2d");
       if (rCtx) {
+        rCtx.setTransform(1, 0, 0, 1, 0, 0);
+        rCtx.clearRect(0, 0, c.width, c.height);
         drawMotionEditorialCover(rCtx, c.width, c.height);
         tex.needsUpdate = true;
       }
-    });
+    };
+
+    redrawWithUnbounded();
   }
+
   return tex;
 }
 
@@ -845,7 +893,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
             anchorY="middle"
             textAlign="center"
           >
-            {book.coverTitle}
+            {(book.id === "book-motion" ? "" : book.coverTitle)}
           </Text>
 
           <Text
@@ -858,7 +906,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
             anchorY="middle"
             textAlign="center"
           >
-            {book.coverSubtitle}
+            {(book.id === "book-motion" ? "" : book.coverSubtitle)}
           </Text>
         </group>
       </animated.group>
