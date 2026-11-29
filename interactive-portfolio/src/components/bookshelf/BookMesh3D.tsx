@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSpring, animated } from '@react-spring/three';
 import { Text } from '@react-three/drei';
-import * as THREE from 'three';
+import * as THREE from "three";
 import { BookCategory } from '@/types/portfolio';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
@@ -891,12 +891,69 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
   const restingTiltZ = book.tiltAngle || 0;
 
   const isBrandBook = Boolean(book.id && book.id.includes("brand"));
-  const spineBulge = isBrandBook ? Math.min(0.16, bookThickness * 0.28) : Math.min(0.085, bookThickness * 0.14);
+
+  const isSideProjectBook =
+    String(book?.id || "").toLowerCase().includes("side") ||
+    String(book?.title || "").toLowerCase().includes("side project") ||
+    String(book?.category || "").toLowerCase().includes("side");
+
+  const sideProjectWrapTex = React.useMemo(() => {
+    if (!isSideProjectBook || typeof window === "undefined") return null;
+    const loader = new THREE.TextureLoader();
+    const tex = loader.load("/covers/" + encodeURIComponent("05_Side Project.jpg"));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  }, [isSideProjectBook]);
+
+  const sideProjectFrontTex = React.useMemo(() => {
+    if (!sideProjectWrapTex) return null;
+    const frontTex = sideProjectWrapTex.clone();
+    frontTex.colorSpace = THREE.SRGBColorSpace;
+    frontTex.wrapS = THREE.ClampToEdgeWrapping;
+    frontTex.wrapT = THREE.ClampToEdgeWrapping;
+    // 전개도 우측 앞면 구역(약 54%~100%) 크롭
+    frontTex.repeat.set(0.46, 1);
+    frontTex.offset.set(0.54, 0);
+    frontTex.needsUpdate = true;
+    return frontTex;
+  }, [sideProjectWrapTex]);
+
+  const sideProjectBackTex = React.useMemo(() => {
+    if (!sideProjectWrapTex) return null;
+    const backTex = sideProjectWrapTex.clone();
+    backTex.colorSpace = THREE.SRGBColorSpace;
+    backTex.wrapS = THREE.ClampToEdgeWrapping;
+    backTex.wrapT = THREE.ClampToEdgeWrapping;
+    backTex.repeat.set(0.46, 1);
+    backTex.offset.set(0.0, 0);
+    backTex.needsUpdate = true;
+    return backTex;
+  }, [sideProjectWrapTex]);
+
+  const sideProjectSpineTex = React.useMemo(() => {
+    if (!sideProjectWrapTex) return null;
+    const spineTex = sideProjectWrapTex.clone();
+    spineTex.colorSpace = THREE.SRGBColorSpace;
+    spineTex.wrapS = THREE.ClampToEdgeWrapping;
+    spineTex.wrapT = THREE.ClampToEdgeWrapping;
+    spineTex.repeat.set(0.08, 1);
+    spineTex.offset.set(0.46, 0);
+    spineTex.needsUpdate = true;
+    return spineTex;
+  }, [sideProjectWrapTex]);
+
+
+
+  const spineBulge = Math.min(0.085, bookThickness * 0.14);
   const spineGeometry = useMemo(
     () =>
       createConvexSpineGeometry(
         bookThickness,
-        isBrandBook ? Math.max(0.2, bookHeight - 0.014) : bookHeight,
+        bookHeight,
         spineBulge
       ),
     [bookThickness, bookHeight, spineBulge, isBrandBook]
@@ -957,9 +1014,9 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
   const brandSpineCenterZ = spineBaseZ - spineBulge * 0.24;
   const spineLabelZ = isBrandBook ? brandSpineCenterZ + spineBulge + 0.002 : spineBaseZ + spineBulge + 0.024;
 
-  const innerPageThickness = Math.max(0.05, bookThickness - coverBoardThickness * (isBrandBook ? 2.4 : 1.8));
-  const innerPageHeight = Math.max(0.4, bookHeight - coverBoardThickness * (isBrandBook ? 4.2 : 1.8));
-  const innerPageWidth = Math.max(0.4, bodyDepth - coverBoardThickness * (isBrandBook ? 5.0 : 1.2));
+  const innerPageThickness = Math.max(0.05, bookThickness - coverBoardThickness * 1.8);
+  const innerPageHeight = Math.max(0.4, bookHeight - coverBoardThickness * 1.8);
+  const innerPageWidth = Math.max(0.4, bodyDepth - coverBoardThickness * 1.2);
   const backCoverBoardGeometry = useMemo(() => {
     if (!isBrandBook) return null;
     return createRoundedCoverBoardGeometry(
@@ -1100,8 +1157,7 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
           {isBrandBook && frontCoverBoardGeometry ? (
             <group rotation={[0, Math.PI / 2, 0]}>
               <primitive object={frontCoverBoardGeometry} attach="geometry" />
-              <meshStandardMaterial
-                color={effectiveBookColor}
+              <meshStandardMaterial map={sideProjectBackTex || undefined} color={sideProjectWrapTex ? "#ffffff" : effectiveBookColor}
                 roughness={0.56}
                 metalness={0.04}
               />
@@ -1109,15 +1165,13 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
           ) : (
             <>
               <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
-              <meshStandardMaterial
-                color={effectiveBookColor}
+              <meshStandardMaterial map={sideProjectBackTex || undefined} color={sideProjectWrapTex ? "#ffffff" : effectiveBookColor}
                 roughness={0.56}
                 metalness={0.04}
               />
             </>
           )}
-          <meshStandardMaterial
-            color={effectiveBookColor}
+          <meshStandardMaterial map={sideProjectBackTex || undefined} color={sideProjectWrapTex ? "#ffffff" : effectiveBookColor}
             roughness={0.56}
             metalness={0.04}
           />
@@ -1128,9 +1182,8 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[coverBoardThickness, isBrandBook ? Math.max(0.2, bookHeight - 0.014) : bookHeight, bodyDepth]} />
-          <meshStandardMaterial
-            color={effectiveBookColor}
+          <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
+          <meshStandardMaterial map={sideProjectBackTex || undefined} color={sideProjectWrapTex ? "#ffffff" : effectiveBookColor}
             roughness={0.56}
             metalness={0.04}
           />
@@ -1152,8 +1205,8 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
             receiveShadow
           >
             <meshStandardMaterial
-              color={spineEditorialTex ? "#ffffff" : effectiveBookColor}
-              map={spineEditorialTex || undefined}
+              color={sideProjectWrapTex || spineEditorialTex ? "#ffffff" : effectiveBookColor}
+              map={sideProjectSpineTex || spineEditorialTex || undefined}
               roughness={0.78}
               metalness={0.02}
             />
@@ -1166,7 +1219,7 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
         >
           <primitive object={coverGeometry} attach="geometry" />
           <meshStandardMaterial
-            map={coverTexture}
+            map={sideProjectFrontTex || coverTexture}
             roughness={0.55}
             metalness={0.04}
           />
