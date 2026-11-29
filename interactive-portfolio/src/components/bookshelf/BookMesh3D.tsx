@@ -146,11 +146,19 @@ function drawMotionSpineOnCanvas(canvas: HTMLCanvasElement, label: string, color
   ctx.save();
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = color || "#141414";
+  ctx.fillStyle = "#3f434a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = '400 76px "Unbounded", sans-serif';
-  ctx.fillText((label || "MOTION").toUpperCase(), 0, 0);
+  const text = (label || "MOTION GRAPHICS").toUpperCase();
+  const maxTextWidth = canvas.height * 0.86;
+  let fontSize = 54;
+  ctx.font = `400 ${fontSize}px "Unbounded", sans-serif`;
+  const measured = ctx.measureText(text).width;
+  if (measured > maxTextWidth && measured > 0) {
+    fontSize = Math.max(28, Math.floor(fontSize * (maxTextWidth / measured)));
+    ctx.font = `400 ${fontSize}px "Unbounded", sans-serif`;
+  }
+  ctx.fillText(text, 0, 0);
   ctx.restore();
 }
 
@@ -165,12 +173,67 @@ function createMotionSpineTexture(label: string, textColor: string): THREE.Canva
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
 
-  loadUnboundedFont(76).then(() => {
+  loadUnboundedFont(54).then(() => {
     drawMotionSpineOnCanvas(canvas, label, textColor);
     tex.needsUpdate = true;
   });
 
   return tex;
+}
+
+
+function RoundedMotionSpineMesh({
+  thickness,
+  height,
+  color,
+  bulge,
+  zPosition,
+}: {
+  thickness: number;
+  height: number;
+  color: string;
+  bulge: number;
+  zPosition: number;
+}) {
+  const geo = useMemo(() => {
+    const halfW = Math.max(0.08, thickness * 0.5);
+    const r = Math.max(halfW + 0.02, (halfW * halfW + Math.max(0.03, bulge) ** 2) / (2 * Math.max(0.03, bulge)));
+    const thetaHalf = Math.asin(Math.min(0.95, halfW / r));
+    const segments = 32;
+    const shape = new THREE.Shape();
+    shape.moveTo(-halfW, 0);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = Math.PI / 2 + thetaHalf - t * (thetaHalf * 2);
+      const x = Math.cos(angle) * r;
+      const y = Math.sin(angle) * r - (r - Math.max(0.03, bulge));
+      shape.lineTo(x, Math.max(0.002, y));
+    }
+    shape.lineTo(halfW, 0);
+    shape.closePath();
+
+    const extrude = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.2, height - 0.01),
+      bevelEnabled: false,
+      curveSegments: 24,
+    });
+    extrude.rotateX(-Math.PI / 2);
+    extrude.translate(0, -height / 2 + 0.005, 0);
+    extrude.computeVertexNormals();
+    return extrude;
+  }, [thickness, height, bulge]);
+
+  useEffect(() => {
+    return () => {
+      geo.dispose();
+    };
+  }, [geo]);
+
+  return (
+    <mesh geometry={geo} position={[0, 0, zPosition]} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.52} metalness={0.05} />
+    </mesh>
+  );
 }
 
 function MotionSpineLabelMesh({ label, color, maxWidth }: { label: string; color: string; maxWidth: number }) {
@@ -181,10 +244,10 @@ function MotionSpineLabelMesh({ label, color, maxWidth }: { label: string; color
     };
   }, [texture]);
   if (!texture) return null;
-  const planeHeight = Math.max(1.1, maxWidth);
+  const planeHeight = Math.max(1.25, maxWidth * 1.05);
   const planeWidth = planeHeight * 0.25;
   return (
-    <mesh position={[0, 0, 0.007]}>
+    <mesh position={[0, 0, 0.045]}>
       <planeGeometry args={[planeWidth, planeHeight]} />
       <meshBasicMaterial map={texture} transparent alphaTest={0.05} depthWrite={false} />
     </mesh>
@@ -869,18 +932,28 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
           />
         </mesh>
 
-        <mesh
-          geometry={spineGeometry}
-          position={[0, 0, spineBaseZ]}
-          castShadow
-          receiveShadow
-        >
-          <meshStandardMaterial
+        {book.id === "book-motion" ? (
+          <RoundedMotionSpineMesh
+            thickness={bookThickness}
+            height={bookHeight}
             color={book.color}
-            roughness={0.52}
-            metalness={0.05}
+            bulge={Math.max(0.06, spineBulge * 1.4)}
+            zPosition={spineBaseZ}
           />
-        </mesh>
+        ) : (
+          <mesh
+            geometry={spineGeometry}
+            position={[0, 0, spineBaseZ]}
+            castShadow
+            receiveShadow
+          >
+            <meshStandardMaterial
+              color={book.color}
+              roughness={0.52}
+              metalness={0.05}
+            />
+          </mesh>
+        )}
 
         <mesh
           position={[bookThickness / 2 + 0.004, 0, bodyCenterZ]}
@@ -910,7 +983,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         <group position={[0, 0, spineLabelZ]}>
           {book.id === "book-motion" ? (
               <MotionSpineLabelMesh
-                label={book.spineTitle || "MOTION"}
+                label="MOTION GRAPHICS"
                 color={book.accentColor}
                 maxWidth={spineMaxWidth}
               />
