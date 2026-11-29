@@ -326,6 +326,244 @@ const resolveBookFont = (book: any): string | undefined => {
   return book?.fontUrl;
 };
 
+
+function drawMotionEditorialCover(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+
+  const displayFont = `300 ${Math.round(width * 0.132)}px "Space Grotesk", "Plus Jakarta Sans", sans-serif`;
+  const smallMetaFont = `400 ${Math.round(width * 0.031)}px "Plus Jakarta Sans", "Space Grotesk", sans-serif`;
+  const subTitleFont = `300 ${Math.round(width * 0.036)}px "Plus Jakarta Sans", "Space Grotesk", sans-serif`;
+
+  // 라이트 그레이-화이트 포스터 베이스
+  const bgGrad = ctx.createLinearGradient(0, 0, width * 0.85, height);
+  bgGrad.addColorStop(0, "#f2f3f2");
+  bgGrad.addColorStop(0.55, "#eef0ef");
+  bgGrad.addColorStop(1, "#e7e8ee");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // 미묘한 페이퍼 노이즈/도트 질감
+  ctx.fillStyle = "rgba(120, 125, 135, 0.045)";
+  for (let y = 4; y < height; y += 6) {
+    for (let x = 4; x < width; x += 6) {
+      if (((x * 17 + y * 31) % 7) === 0) {
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+    }
+  }
+
+  // 네온 옐로우 대각선 글로우 & 스트로크 (상단~중단 우측)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(width * 0.12, height * 0.56);
+  ctx.quadraticCurveTo(width * 0.62, height * 0.34, width * 1.04, height * 0.14);
+  ctx.lineTo(width * 1.04, height * 0.33);
+  ctx.quadraticCurveTo(width * 0.65, height * 0.48, width * 0.28, height * 0.54);
+  ctx.closePath();
+  const yellowGrad = ctx.createLinearGradient(width * 0.15, height * 0.55, width * 0.95, height * 0.18);
+  yellowGrad.addColorStop(0, "rgba(238, 255, 0, 0.0)");
+  yellowGrad.addColorStop(0.35, "rgba(238, 255, 0, 0.55)");
+  yellowGrad.addColorStop(1, "rgba(238, 255, 0, 0.95)");
+  ctx.fillStyle = yellowGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // 연보라/라벤더 대형 곡선 밴드 (중하단)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.08, height * 0.78);
+  ctx.bezierCurveTo(width * 0.15, height * 0.52, width * 0.68, height * 0.44, width * 1.05, height * 0.37);
+  ctx.lineTo(width * 1.05, height * 0.72);
+  ctx.bezierCurveTo(width * 0.62, height * 0.65, width * 0.25, height * 0.72, -width * 0.08, height * 0.86);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(186, 168, 240, 0.36)";
+  ctx.fill();
+  ctx.restore();
+
+  // 진한 퍼플 곡선 오브젝트 + 하프톤 도트 느낌
+  ctx.save();
+  ctx.translate(width * 0.63, height * 0.64);
+  ctx.rotate(-0.34);
+  const purpleGrad = ctx.createLinearGradient(-width * 0.36, 0, width * 0.36, 0);
+  purpleGrad.addColorStop(0, "rgba(122, 62, 232, 0.22)");
+  purpleGrad.addColorStop(0.35, "rgba(112, 48, 228, 0.72)");
+  purpleGrad.addColorStop(1, "rgba(96, 28, 218, 0.96)");
+  ctx.fillStyle = purpleGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, width * 0.38, height * 0.072, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 퍼플 타원 위 미세 도트 패턴
+  ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+  for (let dx = -width * 0.34; dx < width * 0.34; dx += 5) {
+    for (let dy = -height * 0.06; dy < height * 0.06; dy += 5) {
+      if ((dx * dx) / ((width * 0.36) ** 2) + (dy * dy) / ((height * 0.065) ** 2) <= 1) {
+        ctx.fillRect(dx, dy, 1.4, 1.4);
+      }
+    }
+  }
+  ctx.restore();
+
+  // 하단 네온 옐로우 곡선 타원
+  ctx.save();
+  ctx.translate(width * 0.64, height * 0.78);
+  ctx.rotate(-0.24);
+  ctx.fillStyle = "#eaff00";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, width * 0.36, height * 0.056, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 우측 하단 보라색 삼각/곡선 조각
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(width * 0.84, height * 0.85);
+  ctx.lineTo(width * 1.02, height * 0.78);
+  ctx.lineTo(width * 1.02, height * 0.87);
+  ctx.closePath();
+  ctx.fillStyle = "#6b25e0";
+  ctx.fill();
+  ctx.restore();
+
+  // 우측 하단 연보라 면
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(width * 0.52, height);
+  ctx.lineTo(width * 1.02, height * 0.84);
+  ctx.lineTo(width * 1.02, height);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(182, 164, 238, 0.42)";
+  ctx.fill();
+  ctx.restore();
+
+  // 퍼플 아웃라인 타원/곡선들
+  ctx.save();
+  ctx.strokeStyle = "#7c3aed";
+  ctx.lineWidth = Math.max(1.2, width * 0.0024);
+  ctx.beginPath();
+  ctx.ellipse(width * 0.78, height * 0.26, width * 0.34, height * 0.11, -0.45, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(width * 0.58, height * 0.76, width * 0.38, height * 0.085, -0.14, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 좌측 중단 퍼플 연결선 & 사각 마커
+  ctx.beginPath();
+  ctx.moveTo(width * 0.095, height * 0.52);
+  ctx.lineTo(width * 1.0, height * 0.31);
+  ctx.stroke();
+  ctx.restore();
+
+  // 세로 가이드 라인 (우측 약 77% 지점)
+  ctx.save();
+  ctx.strokeStyle = "rgba(139, 92, 246, 0.35)";
+  ctx.lineWidth = Math.max(1, width * 0.0018);
+  ctx.beginPath();
+  ctx.moveTo(width * 0.768, 0);
+  ctx.lineTo(width * 0.768, height);
+  ctx.stroke();
+  ctx.restore();
+
+  // 스퀘어 마커들 (네온 옐로우 & 퍼플)
+  const drawSq = (cx: number, cy: number, size: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
+  };
+  const sLg = Math.max(6, width * 0.017);
+  const sMd = Math.max(4.5, width * 0.012);
+  const sSm = Math.max(3, width * 0.008);
+
+  drawSq(width * 0.955, height * 0.036, sLg, "#eaff00");
+  drawSq(width * 0.072, height * 0.365, sMd, "#eaff00");
+  drawSq(width * 0.568, height * 0.272, sMd, "#eaff00");
+  drawSq(width * 0.892, height * 0.392, sMd, "#7c3aed");
+  drawSq(width * 0.095, height * 0.522, sLg, "#6d28d9");
+  drawSq(width * 0.362, height * 0.514, sSm, "#eaff00");
+  drawSq(width * 0.268, height * 0.544, sSm, "#eaff00");
+  drawSq(width * 0.305, height * 0.568, sSm, "#eaff00");
+  drawSq(width * 0.778, height * 0.692, sMd, "#eaff00");
+  drawSq(width * 0.068, height * 0.848, sMd, "#eaff00");
+
+  // 좌측 얇은 가로선 그룹
+  ctx.strokeStyle = "rgba(110, 114, 122, 0.55)";
+  ctx.lineWidth = Math.max(1, width * 0.0016);
+  for (let i = 0; i < 4; i++) {
+    const ly = height * (0.378 + i * 0.013);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.064, ly);
+    ctx.lineTo(width * 0.205, ly);
+    ctx.stroke();
+  }
+
+  // 좌측 상단 메인 타이틀 (MOTION / GRAPHICS / DESIGN)
+  ctx.fillStyle = "#6e7278";
+  ctx.font = displayFont;
+  ctx.textBaseline = "top";
+  const lineStep = height * 0.105;
+  ctx.fillText("MOTION", width * 0.06, height * 0.025);
+  ctx.fillText("GRAPHICS", width * 0.06, height * 0.025 + lineStep);
+  ctx.fillText("DESIGN", width * 0.06, height * 0.025 + lineStep * 2);
+
+  // Form / Rhythm / Motion + 가로 구분선
+  ctx.fillStyle = "#5c6066";
+  ctx.font = subTitleFont;
+  ctx.fillText("Form / Rhythm / Motion", width * 0.062, height * 0.256);
+
+  ctx.strokeStyle = "rgba(110, 114, 122, 0.5)";
+  ctx.lineWidth = Math.max(1, width * 0.0016);
+  ctx.beginPath();
+  ctx.moveTo(width * 0.325, height * 0.27);
+  ctx.lineTo(width * 0.555, height * 0.27);
+  ctx.stroke();
+
+  // 우측 상단 Visual Language in Motion
+  ctx.fillStyle = "#5c6066";
+  ctx.font = smallMetaFont;
+  ctx.fillText("Visual Language", width * 0.782, height * 0.028);
+  ctx.fillText("in Motion", width * 0.782, height * 0.056);
+
+  // 좌측 하단 A Study of Motion & Visual Design
+  ctx.fillStyle = "#5c6066";
+  ctx.font = smallMetaFont;
+  ctx.fillText("A Study of", width * 0.06, height * 0.868);
+  ctx.fillText("Motion &", width * 0.06, height * 0.896);
+  ctx.fillText("Visual Design", width * 0.06, height * 0.924);
+
+  ctx.strokeStyle = "rgba(110, 114, 122, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(width * 0.06, height * 0.962);
+  ctx.lineTo(width * 0.165, height * 0.962);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function createMotionEditorialCoverTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 720;
+  c.height = 1024;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    drawMotionEditorialCover(ctx, c.width, c.height);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      const rCtx = c.getContext("2d");
+      if (rCtx) {
+        drawMotionEditorialCover(rCtx, c.width, c.height);
+        tex.needsUpdate = true;
+      }
+    });
+  }
+  return tex;
+}
+
 export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps) {
   const groupRef = useRef<THREE.Group>(null);
   const openTimerRef = useRef<number | null>(null);

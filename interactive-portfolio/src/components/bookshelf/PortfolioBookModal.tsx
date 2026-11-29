@@ -1,6 +1,7 @@
 'use client';
 
 import BrandCampaignModal from "@/components/bookshelf/BrandCampaignModal";
+import ArtworkModal from "./ArtworkModal";
 import React, { useMemo, useState } from 'react';
 import { BookCategory } from '@/types/portfolio';
 import MotionReelModal from './MotionReelModal';
@@ -184,6 +185,16 @@ export default function PortfolioBookModal({ book, onClose }: PortfolioBookModal
     JSON.stringify(book ?? "").toLowerCase().includes("brand-campaign") ||
     JSON.stringify(book ?? "").toLowerCase().includes("brand & campaign")
   );
+
+    const isArtworkBook = Boolean(
+    String((book as any)?.id ?? "").toLowerCase().includes("artwork") ||
+    String((book as any)?.category ?? (book as any)?.book?.category ?? (book as any)?.title ?? "")
+      .toLowerCase()
+      .includes("artwork")
+  );
+  if (book && isArtworkBook) {
+    return <ArtworkModal open={true} onClose={onClose} />;
+  }
 
   if (book && isBrandBook) {
     return <BrandCampaignModal open={true} onClose={handleBrandClose} />;
