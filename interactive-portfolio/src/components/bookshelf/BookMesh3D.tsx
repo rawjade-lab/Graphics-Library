@@ -57,6 +57,59 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+function createRoundedCoverBoardGeometry(width: number, height: number, thickness: number, radius: number) {
+  const r = Math.min(radius, width * 0.25, height * 0.25);
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  const depth = Math.max(0.004, thickness);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 20,
+  });
+  geo.translate(0, 0, -depth * 0.5);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createRoundedCoverGeometry(width: number, height: number, radius: number) {
+  const r = Math.min(radius, width * 0.25, height * 0.25);
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  const geo = new THREE.ShapeGeometry(shape, 20);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    uv.setXY(i, (x + hw) / width, (y + hh) / height);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 function createConvexSpineGeometry(thickness: number, height: number, curveDepth: number): THREE.BufferGeometry {
   const segX = 32;
   const segY = 2;
@@ -837,10 +890,18 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
   const baseY = bookHeight / 2;
   const restingTiltZ = book.tiltAngle || 0;
 
-  const spineBulge = Math.min(0.085, bookThickness * 0.14);
-  const spineGeometry = useMemo(() => createConvexSpineGeometry(bookThickness, bookHeight, spineBulge), [bookThickness, bookHeight, spineBulge]);
-
-  const pagesTexture = useMemo(() => createPagesTexture(), []);
+  const isBrandBook = Boolean(book.id && book.id.includes("brand"));
+  const spineBulge = isBrandBook ? Math.min(0.16, bookThickness * 0.28) : Math.min(0.085, bookThickness * 0.14);
+  const spineGeometry = useMemo(
+    () =>
+      createConvexSpineGeometry(
+        bookThickness,
+        isBrandBook ? Math.max(0.2, bookHeight - 0.014) : bookHeight,
+        spineBulge
+      ),
+    [bookThickness, bookHeight, spineBulge, isBrandBook]
+  );
+const pagesTexture = useMemo(() => createPagesTexture(), []);
   const effectiveBookColor = book.id && book.id.includes("brand") ? "#c94a38" : book.color;
   const spineEditorialTex = useMemo(() => {
     if (typeof document === "undefined") return null;
@@ -868,13 +929,48 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
 
   const coverBoardThickness = 0.024;
   const bodyDepth = bookWidth - spineBulge * 0.5;
+
+  const coverGeometry = useMemo(
+    () =>
+      createRoundedCoverGeometry(
+        bodyDepth + (isBrandBook ? spineBulge * 0.35 : -0.02),
+        bookHeight - 0.02,
+        isBrandBook ? 0.052 : 0.01
+      ),
+    [bodyDepth, bookHeight, isBrandBook]
+  );
+
+  const frontCoverBoardGeometry = useMemo(
+    () =>
+      isBrandBook
+        ? createRoundedCoverBoardGeometry(
+              bodyDepth + spineBulge * 0.32,
+              bookHeight - 0.015,
+              coverBoardThickness,
+              0.052
+            )
+        : null,
+    [isBrandBook, bodyDepth, bookHeight, coverBoardThickness]
+  );
   const bodyCenterZ = -spineBulge * 0.25;
   const spineBaseZ = bodyCenterZ + bodyDepth / 2 - 0.002;
-  const spineLabelZ = spineBaseZ + spineBulge + 0.024;
+  const brandSpineCenterZ = spineBaseZ - spineBulge * 0.24;
+  const spineLabelZ = isBrandBook ? brandSpineCenterZ + spineBulge + 0.002 : spineBaseZ + spineBulge + 0.024;
 
-  const innerPageThickness = Math.max(0.06, bookThickness - coverBoardThickness * 1.8);
-  const innerPageHeight = Math.max(0.4, bookHeight - coverBoardThickness * 1.8);
-  const innerPageWidth = Math.max(0.4, bodyDepth - coverBoardThickness * 1.2);
+  const innerPageThickness = Math.max(0.05, bookThickness - coverBoardThickness * (isBrandBook ? 2.4 : 1.8));
+  const innerPageHeight = Math.max(0.4, bookHeight - coverBoardThickness * (isBrandBook ? 4.2 : 1.8));
+  const innerPageWidth = Math.max(0.4, bodyDepth - coverBoardThickness * (isBrandBook ? 5.0 : 1.2));
+  const backCoverBoardGeometry = useMemo(() => {
+    if (!isBrandBook) return null;
+    return createRoundedCoverBoardGeometry(
+      bodyDepth + spineBulge * 0.32,
+      bookHeight - 0.015,
+      coverBoardThickness,
+      0.052
+    );
+  }, [isBrandBook, bodyDepth, bookHeight, coverBoardThickness, spineBulge]);
+
+
 
   const springProps = useSpring({
     position: [
@@ -993,11 +1089,33 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         onClick={handleClick}
       >
         <mesh
-          position={[bookThickness / 2 - coverBoardThickness / 2, 0, bodyCenterZ]}
+          position={[
+            bookThickness / 2 - coverBoardThickness / 2,
+            0,
+            bodyCenterZ + (isBrandBook ? spineBulge * 0.14 : 0)
+          ]}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
+          {isBrandBook && frontCoverBoardGeometry ? (
+            <group rotation={[0, Math.PI / 2, 0]}>
+              <primitive object={frontCoverBoardGeometry} attach="geometry" />
+              <meshStandardMaterial
+                color={effectiveBookColor}
+                roughness={0.56}
+                metalness={0.04}
+              />
+            </group>
+          ) : (
+            <>
+              <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
+              <meshStandardMaterial
+                color={effectiveBookColor}
+                roughness={0.56}
+                metalness={0.04}
+              />
+            </>
+          )}
           <meshStandardMaterial
             color={effectiveBookColor}
             roughness={0.56}
@@ -1010,7 +1128,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
+          <boxGeometry args={[coverBoardThickness, isBrandBook ? Math.max(0.2, bookHeight - 0.014) : bookHeight, bodyDepth]} />
           <meshStandardMaterial
             color={effectiveBookColor}
             roughness={0.56}
@@ -1029,7 +1147,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         ) : (
           <mesh
             geometry={spineGeometry}
-            position={[0, 0, spineBaseZ]}
+            position={[isBrandBook ? -0.012 : 0, 0, isBrandBook ? spineBaseZ - spineBulge * 0.24 : spineBaseZ]}
             castShadow
             receiveShadow
           >
@@ -1046,7 +1164,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
           position={[bookThickness / 2 + 0.004, 0, bodyCenterZ]}
           rotation={[0, Math.PI / 2, 0]}
         >
-          <planeGeometry args={[bodyDepth - 0.02, bookHeight - 0.02]} />
+          <primitive object={coverGeometry} attach="geometry" />
           <meshStandardMaterial
             map={coverTexture}
             roughness={0.55}
@@ -1054,7 +1172,8 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
           />
         </mesh>
 
-        <mesh
+        {!isBrandBook && (
+          <mesh
           position={[-0.008, 0.004, bodyCenterZ - 0.015]}
           castShadow
           receiveShadow
@@ -1066,6 +1185,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
             metalness={0.0}
           />
         </mesh>
+        )}
 
         <group position={[0, 0, spineLabelZ]}>
           {book.id === "book-motion" ? (
