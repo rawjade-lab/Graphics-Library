@@ -116,6 +116,81 @@ function addPaperGrain(ctx: CanvasRenderingContext2D, w: number, h: number, alph
   ctx.restore();
 }
 
+
+
+
+
+
+function loadUnboundedFont(pxSize: number): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  const linkId = "unbounded-google-font-link";
+  if (!document.getElementById(linkId)) {
+    const link = document.createElement("link");
+    link.id = linkId;
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600&display=swap";
+    document.head.appendChild(link);
+  }
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  return Promise.all([
+    document.fonts.ready,
+    document.fonts.load(`400 ${pxSize}px "Unbounded"`).catch(() => []),
+    document.fonts.load(`600 ${pxSize}px "Unbounded"`).catch(() => []),
+  ]).then(() => undefined).catch(() => undefined);
+}
+
+function drawMotionSpineOnCanvas(canvas: HTMLCanvasElement, label: string, color: string) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = color || "#141414";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = '400 76px "Unbounded", sans-serif';
+  ctx.fillText((label || "MOTION").toUpperCase(), 0, 0);
+  ctx.restore();
+}
+
+function createMotionSpineTexture(label: string, textColor: string): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 1024;
+  drawMotionSpineOnCanvas(canvas, label, textColor);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  loadUnboundedFont(76).then(() => {
+    drawMotionSpineOnCanvas(canvas, label, textColor);
+    tex.needsUpdate = true;
+  });
+
+  return tex;
+}
+
+function MotionSpineLabelMesh({ label, color, maxWidth }: { label: string; color: string; maxWidth: number }) {
+  const texture = useMemo(() => createMotionSpineTexture(label, color), [label, color]);
+  useEffect(() => {
+    return () => {
+      texture?.dispose();
+    };
+  }, [texture]);
+  if (!texture) return null;
+  const planeHeight = Math.max(1.1, maxWidth);
+  const planeWidth = planeHeight * 0.25;
+  return (
+    <mesh position={[0, 0, 0.007]}>
+      <planeGeometry args={[planeWidth, planeHeight]} />
+      <meshBasicMaterial map={texture} transparent alphaTest={0.05} depthWrite={false} />
+    </mesh>
+  );
+}
+
 function createCoverTexture(bookId: string, baseColor: string, accentColor: string): THREE.CanvasTexture {
 
   if (typeof id === "string" && id.toLowerCase().includes("motion")) {
@@ -149,48 +224,13 @@ function createCoverTexture(bookId: string, baseColor: string, accentColor: stri
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
-      if (typeof document !== "undefined" && document.fonts) {
-          const fontPx = Math.round(canvas.width * 0.092);
-          Promise.all([
-            document.fonts.ready,
-            document.fonts.load(`400 ${fontPx}px "Unbounded"`).catch(() => []),
-            document.fonts.load(`300 ${fontPx}px "Unbounded"`).catch(() => []),
-          ]).then(async () => {
-            try {
-              const cssUrl = "https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&display=swap";
-              const cssText = await fetch(cssUrl).then((r) => r.text());
-              const faceBlocks = [...cssText.matchAll(/@font-faces*{([^}]+)}/g)];
-              for (const match of faceBlocks) {
-                const block = match[1];
-                const urlMatch = block.match(/url(([^)]+))/);
-                const weightMatch = block.match(/font-weight:s*([^;]+)/);
-                if (urlMatch) {
-                  const cleanUrl = urlMatch[1].trim().replace(/^["']|["']$/g, "");
-                  const weight = weightMatch ? weightMatch[1].trim() : "400";
-                  const fontFace = new FontFace("Unbounded", `url(${cleanUrl})`, { weight });
-                  const loadedFace = await fontFace.load();
-                  document.fonts.add(loadedFace);
-                }
-              }
-              await document.fonts.ready;
-              const rCtx = canvas.getContext("2d");
-              if (rCtx) {
-                rCtx.save();
-                drawMotionEditorialCover(rCtx, canvas.width, canvas.height);
-                rCtx.restore();
-                tex.needsUpdate = true;
-              }
-            } catch (e) {
-              const rCtx = canvas.getContext("2d");
-              if (rCtx) {
-                rCtx.save();
-                drawMotionEditorialCover(rCtx, canvas.width, canvas.height);
-                rCtx.restore();
-                tex.needsUpdate = true;
-              }
-            }
-          });
+      loadUnboundedFont(Math.round(w * 0.092)).then(() => {
+        const rCtx = canvas.getContext("2d");
+        if (rCtx) {
+          drawMotionEditorialCover(rCtx, w, h);
+          tex.needsUpdate = true;
         }
+      });
       return tex;
     } else if (bookId === 'book-brand') {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
@@ -335,7 +375,7 @@ function createCoverTexture(bookId: string, baseColor: string, accentColor: stri
 const resolveBookFont = (book: any): string | undefined => {
   const id = String(book?.id || "").toLowerCase();
   const title = String(book?.title || book?.spineTitle || book?.coverTitle || "").toLowerCase();
-  if (id.includes("motion") || title.includes("motion")) return "/fonts/krona-one.ttf";
+  if (id.includes("motion") || title.includes("motion")) return undefined;
   if (id.includes("brand") || title.includes("brand")) return "/fonts/special-gothic.ttf";
   if (id.includes("character") || title.includes("character")) return "/fonts/chelsea-market.ttf";
   if (id.includes("artwork") || title.includes("artwork")) return "/fonts/caprasimo.ttf";
@@ -868,18 +908,26 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
         </mesh>
 
         <group position={[0, 0, spineLabelZ]}>
-          <Text
-            position={[0, spineTextY, 0.006]}
-            rotation={[0, 0, Math.PI / 2]}
-            font={resolveBookFont(book)}
-            fontSize={spineFontSize}
-            maxWidth={spineMaxWidth}
-            color={book.accentColor}
-            anchorX="center"
-            anchorY="middle"
-          >
-            {book.spineTitle}
-          </Text>
+          {book.id === "book-motion" ? (
+              <MotionSpineLabelMesh
+                label={book.spineTitle || "MOTION"}
+                color={book.accentColor}
+                maxWidth={spineMaxWidth}
+              />
+            ) : (
+              <Text
+                position={[0, spineTextY, 0.006]}
+                rotation={[0, 0, Math.PI / 2]}
+                font={resolveBookFont(book)}
+                fontSize={spineFontSize}
+                maxWidth={spineMaxWidth}
+                color={book.accentColor}
+                anchorX="center"
+                anchorY="middle"
+              >
+                {book.spineTitle}
+              </Text>
+            )}
         </group>
 
         <group position={[bookThickness / 2 + 0.012, 0, bodyCenterZ]} rotation={[0, Math.PI / 2, 0]}>
