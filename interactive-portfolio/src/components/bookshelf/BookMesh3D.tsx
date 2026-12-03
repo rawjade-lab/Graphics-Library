@@ -708,27 +708,15 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
   const baseY = bookHeight / 2;
   const restingTiltZ = book.tiltAngle || 0;
 
-  const usePrefixCovers = () => {
-    const [prefixMap, setPrefixMap] = React.useState<Record<string, string>>({});
-    React.useEffect(() => {
-      let active = true;
-      fetch("/api/covers", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : { covers: {} }))
-        .then((data) => {
-          if (active && data && data.covers) {
-            setPrefixMap(data.covers);
-          }
-        })
-        .catch(() => {});
-      return () => {
-        active = false;
-      };
-    }, []);
-    return prefixMap;
-  };
-  const prefixCovers = usePrefixCovers();
+  const STATIC_PREFIX_COVERS: Record<string, string> = {
+  "01": "/covers/01_Motion%20Graphics.png",
+  "02": "/covers/02_Brand%26Campaign.png",
+  "03": "/covers/03_Character.png",
+  "04": "/covers/04_Artwork.png",
+  "05": "/covers/05_Side%20Project.png"
+};
   const resolveCoverUrl = (prefix: "01" | "02" | "03" | "04" | "05", fallbackFile: string) =>
-    prefixCovers[prefix] || ("/covers/" + encodeURIComponent(fallbackFile));
+    STATIC_PREFIX_COVERS[prefix] || ("/covers/" + encodeURIComponent(fallbackFile));
 
   const isBrandBook = Boolean(book.id && book.id.includes("brand"));
 
@@ -758,7 +746,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
     tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
-  }, [extraBookSpec?.file, prefixCovers]);
+  }, [extraBookSpec?.file]);
 
   const extraBackTex = React.useMemo(() => {
     if (!extraWrapTex || !extraBookSpec) return null;
@@ -806,7 +794,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
     return tex;
-  }, [isMotionBook, prefixCovers]);
+  }, [isMotionBook]);
 
   const motionBackTex = React.useMemo(() => {
     if (!motionWrapTex) return null;
@@ -857,7 +845,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
     tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
-  }, [isSideProjectBook, prefixCovers]);
+  }, [isSideProjectBook]);
 
   const sideProjectFrontTex = React.useMemo(() => {
     if (!sideProjectWrapTex) return null;
