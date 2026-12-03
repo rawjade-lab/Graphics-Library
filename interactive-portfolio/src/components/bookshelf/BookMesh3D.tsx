@@ -689,7 +689,7 @@ export default function BookMesh3D({ book, index, totalBooks }: BookMesh3DProps)
   const baseX =
     index * baseSpacing -
     centerOffset +
-    0 +
+    (String(book?.id || "").includes("brand") ? 0.07 : 0) +
     (index === 4 ? 0.24 : 0);
 
   let targetX = baseX;

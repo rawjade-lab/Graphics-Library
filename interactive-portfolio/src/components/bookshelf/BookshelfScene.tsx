@@ -36,12 +36,13 @@ export default function BookshelfScene() {
       style={{ width: '100vw', height: '100vh', backgroundColor: '#07080a' }}
       className="relative overflow-hidden select-none text-white"
     >
-      <header className="fixed top-[58px] inset-x-0 z-20 flex justify-center pointer-events-none px-6">
+      <header className="fixed top-[58px] left-[56px] z-20 flex justify-start pointer-events-none pr-6">
         <h1
-          style={{ fontFamily: '"Kanit", sans-serif' }}
-          className="text-[20px] font-medium tracking-wider text-white text-center"
+          style={{ fontFamily: '"Notable", sans-serif' }}
+          className="text-[20px] font-normal tracking-wider text-white text-left"
         >
-          Jihyeon Baek&rsquo;s Graphic Library
+          <span className="block text-[24px] leading-none" style={{ fontFamily: '"Libre Barcode 128 Text", sans-serif' }}>Jihyeon Baek&rsquo;s</span>
+          <span className="block">Graphic Library</span>
         </h1>
       </header>
 

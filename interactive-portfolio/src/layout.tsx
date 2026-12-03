@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Luckiest_Guy } from "next/font/google";
+import {Geist, Geist_Mono, Luckiest_Guy, Notable} from "next/font/google";
 const luckiestGuy = Luckiest_Guy({ weight: "400", subsets: ["latin"], variable: "--font-luckiest-guy" });
+const notable = Notable({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-notable",
+});
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notable.variable}` h-full antialiased`}
     >
       <body className="min-h-full flex flex-col max-md:flex-col-reverse">{children}</body>
     </html>

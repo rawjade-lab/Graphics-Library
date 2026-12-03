@@ -10,3 +10,93 @@ body,
   background-color: #07080a;
   overflow: hidden;
 }
+
+
+/* AUTO-LOCAL-FONTS */
+@font-face {
+  font-family: "Asta Sans";
+  src: url("/fonts/asta-sans.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caprasimo";
+  src: url("/fonts/caprasimo.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chelsea Market";
+  src: url("/fonts/chelsea-market.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dm Sans";
+  src: url("/fonts/dm-sans.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Krona One";
+  src: url("/fonts/krona-one.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Playfair";
+  src: url("/fonts/playfair.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta";
+  src: url("/fonts/plus-jakarta.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Raleway";
+  src: url("/fonts/raleway.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Redaction 50";
+  src: url("/fonts/redaction-50.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Special Gothic";
+  src: url("/fonts/special-gothic.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/fonts/unbounded.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Notable";
+  src: url("/fonts/notable.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Barcode 128 Text";
+  src: url("/fonts/libre-barcode-128-text.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
