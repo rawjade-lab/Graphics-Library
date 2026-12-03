@@ -927,11 +927,21 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
   const coverGeometry = useMemo(
     () =>
       createRoundedCoverGeometry(
-        bodyDepth - 0.02,
-        bookHeight - 0.02,
-        0.01
+        bodyDepth + 0.012,
+        bookHeight + 0.012,
+        0.014
       ),
-    [bodyDepth, bookHeight, isBrandBook]
+    [bodyDepth, bookHeight]
+  );
+
+  const backCoverGeometry = useMemo(
+    () =>
+      createRoundedCoverGeometry(
+        bodyDepth + 0.012,
+        bookHeight + 0.012,
+        0.014
+      ),
+    [bodyDepth, bookHeight]
   );
 
   const frontCoverBoardGeometry = useMemo(
@@ -1100,11 +1110,7 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
             </group>
           ) : (
             <>
-              <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
-              <meshStandardMaterial map={motionBackTex || sideProjectBackTex || extraBackTex || undefined} color="#ffffff"
-                roughness={0.56}
-                metalness={0.04}
-              />
+              
             </>
           )}
           <meshStandardMaterial map={motionBackTex || sideProjectBackTex || extraBackTex || undefined} color="#ffffff"
@@ -1114,12 +1120,15 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
         </mesh>
 
         <mesh
-          position={[-bookThickness / 2 + coverBoardThickness / 2, 0, bodyCenterZ]}
+          position={[-bookThickness / 2 + coverBoardThickness / 2 - 0.004, 0, bodyCenterZ - 0.006]}
+          rotation={[0, -Math.PI / 2, 0]}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[coverBoardThickness, bookHeight, bodyDepth]} />
-          <meshStandardMaterial map={motionBackTex || sideProjectBackTex || extraBackTex || undefined} color="#ffffff"
+          <primitive object={backCoverGeometry} attach="geometry" />
+          <meshStandardMaterial
+            map={motionBackTex || sideProjectBackTex || extraBackTex || undefined}
+            color="#ffffff"
             roughness={0.56}
             metalness={0.04}
           />
@@ -1152,11 +1161,12 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
         )}
 
         <mesh
-          position={[bookThickness / 2 + 0.004, 0, bodyCenterZ]}
+          position={[bookThickness / 2 + 0.006, 0, bodyCenterZ - 0.006]}
           rotation={[0, Math.PI / 2, 0]}
         >
           <primitive object={coverGeometry} attach="geometry" />
           <meshStandardMaterial
+            color="#ffffff"
             map={motionFrontTex || sideProjectFrontTex || extraFrontTex || null}
             roughness={0.55}
             metalness={0.04}
@@ -1184,34 +1194,6 @@ const pagesTexture = useMemo(() => createPagesTexture(), []);
             ) : (
               null
             )}
-        </group>
-
-        <group position={[bookThickness / 2 + 0.012, 0, bodyCenterZ]} rotation={[0, Math.PI / 2, 0]}>
-          <Text
-            position={[0, coverTitleY, 0.006]}
-            font={resolveBookFont(book)}
-            fontSize={book.fontStyle === 'serif' ? 0.28 : 0.23}
-            maxWidth={bodyDepth * 0.8}
-            color={book.accentColor}
-            anchorX="center"
-            anchorY="middle"
-            textAlign="center"
-          >
-            {(book.id === "book-motion" ? "" : book.coverTitle)}
-          </Text>
-
-          <Text
-            position={[0, coverSubtitleY, 0.006]}
-            font="/fonts/asta-sans.ttf"
-            fontSize={0.072}
-            maxWidth={bodyDepth * 0.76}
-            color={book.accentColor}
-            anchorX="center"
-            anchorY="middle"
-            textAlign="center"
-          >
-            {(book.id === "book-motion" ? "" : book.coverSubtitle)}
-          </Text>
         </group>
       </animated.group>
     </group>
